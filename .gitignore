@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+client/dist/
+client/dist-cvm/
+server/dist/
+.space-build/
+.space-build-cvm/
+
+# Runtime data (never commit live discussion data)
+app.db
+app.db-shm
+app.db-wal
+blobs/
+
+# Tooling / audit artifacts
+.harness/
+audits/
+*.tsbuildinfo
+*.tsbuildinfo.client
+*.tsbuildinfo.server
+.xmds-icon
+
+# OS / editor
+.DS_Store

@@ -1,0 +1,8 @@
+{
+  "description": "발표 후 QR로 접속해 질문과 의견을 남기고 실시간 토론하는 페이지",
+  "entry": "client/dist/index.html",
+  "name": "slide-sotong",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "balpyo-hu-silsigan-sotong"
+}
