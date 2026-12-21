@@ -7,126 +7,101 @@ slide-sotong 앱을 이해하고 수정·배포할 수 있도록 쓴 조작 방�
 ## 1. 이 앱이 무엇인가
 
 발표 후 청중이 QR 코드로 접속해 로그인 없이 질문·의견을 남기고,
-실시간으로 토론하는 웹앱이다.
+실시간으로 토론하는 웹앱이다. Next.js(App Router) 모노리스이며
+Vercel + Neon Postgres에 배포해 Muse 없이 단독으로 작동한다.
 
-- 발표자: 토론 세션을 열고, 질문을 크게 띄우고(스포트라이트),
-  답변 완료/숨기기/질문 마감·다시 열기를 한다.
+- 발표자: 토론 세션을 열고(발표자 토큰 발급), 질문을 크게 띄우고
+  (스포트라이트), 답변 완료/숨기기/질문 마감·다시 열기를 한다.
 - 청중: 자동 이모지 + 자동 생성 닉네임(직접 변경·다시 뽑기 가능)으로
   질문/의견을 남기고 공감 버튼을 누른다.
-- 실시간 갱신: WebSocket이 아니라 3초 폴링(getState)이다.
+- 실시간 갱신: WebSocket이 아니라 3초 폴링(`POST /api/state`)이다.
 
-## 2. 현재 구조의 핵심 제약 (반드시 이해할 것)
-
-이 코드는 원래 Muse(Hatch) TypeScript 스페이스 런타임 전용으로 만들어졌다.
-독립 실행형 웹앱이 아니다. 다음 결합 지점 때문에 그대로 Vercel 등에
-올려 실행할 수 없다.
-
-| 결합 지점 | 위치 | 외부 배포 시 교체 방법 |
-|---|---|---|
-| 액션 RPC | `client/src/api.ts`의 `createActionClient` (@hatch/space-sdk/client) | fetch 기반 API 호출로 교체 |
-| 서버 액션 | `server/src/actions.ts`의 `defineAction` 8개 | Next.js route handlers 또는 Hono 라우트로 이식 |
-| DB 주입 | `ctx.db` (런타임이 주입하는 SQLite) | 호스팅 DB(Vercel Postgres/Neon/Turso 등). Drizzle 스키마는 재사용 가능 |
-| 소유자 인증 | `ctx.viewer.isOwner` | 발표자 토큰만으로 운영하거나 별도 로그인 |
-| 로컬 의존성 | package.json의 `@hatch/space-sdk`, `react-qr-code`가 `file:` 로컬 tgz 경로 | react-qr-code는 npm 공개 패키지로 교체, SDK는 제거/대체 |
-| SDK UI 조각 | `SafeAreaTopScrim`, `spaceQueryClient`, actionFields 매크로 | 제거/대체 |
-
-App.tsx의 UI 로직 대부분과 Drizzle 스키마는 이식 시 재사용 가능하다.
-폴링 방식은 그대로 유지할 수 있어 WebSocket은 필수가 아니다.
-
-## 3. 폴더 구조
+## 2. 구조 (모노리스)
 
 ```
-slide-sotong/
-├── AGENTS.md            # 이 문서 (에이전트 조작 가이드)
-├── README.md            # 사람용 설명: 기술스택, 사용방법, 릴리즈
-├── DATA-PLAN.md         # 데이터 모델 설계 메모
-├── package.json         # 의존성 (로컬 tgz 경로 주의)
-├── bunfig.toml
-├── tsconfig.base.json
-├── space.json           # Muse 스페이스 런타임 명세 (외부 배포 시 불필요)
-├── client/
-│   ├── index.html
-│   ├── build.mjs
-│   ├── tsconfig.json
-│   └── src/
-│       ├── App.tsx      # 전체 UI 단일 파일 (약 1,120줄)
-│       ├── api.ts       # SDK 액션 클라이언트 (이식 시 교체)
-│       ├── main.tsx     # 진입점 (spaceQueryClient 결합)
-│       ├── theme.css    # Google Fonts(Jua+Noto Sans KR) 외부 로드
-│       └── globals.d.ts
-├── server/
-│   ├── tsconfig.json
-│   └── src/
-│       ├── actions.ts   # 서버 액션 8개 (이식 시 API 라우트로)
-│       └── schema.ts    # Drizzle 스키마
-└── drizzle/             # SQLite 마이그레이션 4개 + meta/_journal.json
+app/page.tsx            메인 페이지 (동적 렌더링, force-dynamic)
+app/layout.tsx          루트 레이아웃
+app/providers.tsx       TanStack Query Provider
+app/globals.css         Tailwind 4 + 테마
+app/api/*/route.ts      API 라우트 8개 (아래 표)
+components/App.tsx      전체 UI 단일 파일 ("use client")
+lib/api.ts              fetch 기반 클라이언트 + State 타입
+lib/server.ts           토큰 해시, 발표자 검증, 속도 제한, 오류 응답 헬퍼
+lib/db/schema.ts        Drizzle 스키마 (Postgres)
+lib/db/index.ts         Neon 연결 (DATABASE_URL, 지연 초기화)
+drizzle/0001_initial.sql 초기 테이블 SQL
+drizzle.config.ts       Drizzle Kit 설정
 ```
 
-포함하면 안 되는 것: `app.db`(실제 토론 데이터), 빌드 산출물
-(`.space-build`, `dist`), `node_modules`, 발표자 토큰 평문.
+원본(Muse 스페이스 런타임)과의 대응: 액션 RPC → `lib/api.ts` fetch,
+`defineAction` 8개 → `app/api/*/route.ts`, 주입형 SQLite → Neon Postgres,
+`ctx.viewer.isOwner` → 세션 생성 시 발표자 토큰 발급,
+로컬 tgz 의존성 → npm 공개 패키지(react-qr-code 등).
 
-## 4. 서버 액션 8개 (server/src/actions.ts)
+## 3. API 라우트 8개
 
-| 액션 | 역할 | 권한 |
+| 엔드포인트 | 권한 | 비고 |
 |---|---|---|
-| `getState` | 세션 목록 + 선택 세션 글 + 공감 수 + 공유 링크 | 누구나 |
-| `createSession` | 세션 생성, 128비트 발표자 토큰 발급(해시만 저장) | 소유자 전용 |
-| `setSessionOpen` | 질문 마감/다시 열기 | 발표자 토큰 |
-| `postQuestion` | 질문/의견 등록 (닉네임 24자, 본문 500자 제한, 마감 세션 거부) | 누구나 |
-| `toggleLike` | 공감 토글 (voterKey 기준, DB 유니크 인덱스로 중복 방지) | 누구나 |
-| `setQuestionStatus` | open/answered/hidden 전환 | 발표자 토큰 |
-| `setSpotlight` | 질문 크게 띄우기 | 발표자 토큰 |
-| `setShareUrl` | 공유 링크 저장 (http/https 검증, settings 테이블) | 소유자/발표자 |
+| `POST /api/state` | 누구나 | 세션+질문+공감 수. 공감은 SQL GROUP BY 집계. 초대 링크 기본값은 요청 origin |
+| `POST /api/sessions` | 누구나 | 세션 생성 + 128비트 발표자 토큰 발급(해시만 저장). IP 속도 제한(시간당 10회) |
+| `POST /api/session-open` | 발표자 토큰 | 질문 마감/다시 열기 |
+| `POST /api/questions` | 누구나 | 닉네임 24자·본문 500자. IP 속도 제한(분당 20회), 마감 세션 거부 |
+| `POST /api/likes` | 누구나 | 공감 토글. 글 존재·숨김·세션 마감 검증 |
+| `POST /api/question-status` | 발표자 토큰 | open/answered/hidden |
+| `POST /api/spotlight` | 발표자 토큰 | 크게 띄우기. 질문의 세션 소속 검증 |
+| `POST /api/share-url` | 발표자 토큰 | 초대 링크 저장/삭제. sessionId 필수 |
 
-모든 쓰기는 `ctx.invalidateQueries()`를 호출한다.
+요청/응답 형태는 `lib/api.ts`의 타입이 기준이다. 오류는 `{ error: "한국어 메시지" }`
+와 HTTP 상태 코드로 돌아오고, 클라이언트가 메시지를 그대로 보여준다.
 
-## 5. 데이터 모델 (server/src/schema.ts, Drizzle/SQLite)
+## 4. 데이터 모델 (lib/db/schema.ts, Drizzle/Postgres)
 
-- `sessions`: id, title, prompt, is_open, spotlight_question_id,
-  presenter_code_hash, created_at
-- `questions`: session_id, nickname, emoji, kind, body, status, created_at
-- `likes`: question_id, voter_key (유니크 인덱스)
-- `settings`: key, value (공유 링크 저장용, 현재 전역 1개)
+- `sessions`: id(serial), title, prompt, is_open(boolean), spotlight_question_id,
+  presenter_code_hash, created_at(timestamptz)
+- `questions`: session_id, nickname, emoji, kind(question|opinion), body,
+  status(open|answered|hidden), created_at. session_id 인덱스 있음
+- `likes`: question_id, voter_key, created_at. (question_id, voter_key) 유니크
+- `settings`: key, value. `share_url` 키에 초대 링크 오버라이드 저장
 
-외래키 제약은 없다.
+외래키 제약은 없다. 테이블 생성은 `drizzle/0001_initial.sql` 또는 `npm run db:push`.
 
-## 6. 클라이언트 동작 (client/src/App.tsx)
+## 5. 환경변수와 배포
 
-- 자동 이모지 + 닉네임 생성: 캐릭터 20종 × 형용사 15종 조합.
-  직접 변경과 다시 뽑기 가능.
-- localStorage 저장: 닉네임, voterKey, 발표자 토큰.
-- getState 3초 폴링으로 실시간 갱신.
-- 정렬: 공감순/최신순.
-- 스포트라이트: 발표자가 고른 질문을 크게 표시.
-- 청중 초대 QR 패널: react-qr-code로 QR 생성, 링크 복사,
-  QR 크게 띄우기(전체 화면) 다이얼로그.
-- 발표자 모드: 토큰 입력 폼으로 다른 기기에서도 발표자 권한 획득.
+- `DATABASE_URL` 하나만 필요하다. Neon 연결 문자열이며 코드에 넣지 않는다.
+  `.env.example` 참고. Vercel에서 Neon을 연결하면 자동 주입된다.
+- DB 클라이언트는 지연 초기화라 `DATABASE_URL` 없이도 `next build`가 성공한다.
+  페이지는 `force-dynamic`이다. 이 두 가지를 깨지 마라.
+- 배포: Vercel에 GitHub 레포 연결 → Storage에서 Neon 연결 →
+  테이블 생성(SQL 실행 또는 db:push) → Deploy. 상세는 README "Vercel 배포 절차".
+- 로컬: `npm install`, `.env.local`에 DATABASE_URL, `npm run db:push`, `npm run dev`.
+  검증: `npm run typecheck`, `npm run build`.
 
-## 7. 알려진 주의점 (고칠 때 함께 볼 것)
+## 6. 클라이언트 동작 (components/App.tsx)
 
-1. 발표자 토큰은 세션 생성 시 화면에 평문 표시되고 localStorage에
-   저장되며 만료·폐기 수단이 없다. 실제 발표 전에는 새 세션을 만들어
-   토큰을 교체하는 편이 안전하다.
-2. `toggleLike`는 글 존재·세션 마감·숨김 여부를 검사하지 않고,
-   voterKey가 클라이언트 생성값이라 값을 바꾸면 공감 중복이 가능하다.
-3. `postQuestion`에 속도 제한/캡차가 없어 공개 배포 시 스팸 방어가 없다.
-4. `getState`가 전체 likes 테이블을 모두 읽어 집계하므로 글이 많아지면
-   비효율적이다. 집계 쿼리로 개선하라.
-5. `setSpotlight`는 해당 글이 같은 세션 소속인지 검증하지 않는다.
-6. shareUrl은 세션별이 아닌 전역 1개다.
-7. 토큰 해시는 솔트 없는 SHA-256이지만 토큰 자체가 128비트 무작위라
-   실질 위험은 낮다.
+- 자동 이모지 + 닉네임: 캐릭터 20종 × 형용사 15종. 직접 변경·다시 뽑기 가능.
+- localStorage: 닉네임, voterKey, 발표자 토큰.
+- TanStack Query 3초 폴링, 공감순/최신순 정렬, 스포트라이트 표시.
+- 청중 초대 QR 패널: react-qr-code, 링크 복사, QR 크게 띄우기.
+  초대 링크 기본값은 서버가 주는 배포 origin이라 붙여넣기가 필요 없다.
+
+## 7. 알려진 주의점
+
+1. 발표자 토큰은 세션 생성 시 화면에 평문 표시되고 localStorage에 저장되며
+   만료·폐기 수단이 없다. 발표마다 새 세션으로 교체하는 것이 안전하다.
+2. 누구나 세션을 만들 수 있다(소유자 인증 제거의 대가). 속도 제한만 있다.
+   필요하면 세션 생성에 관리자 비밀키 환경변수를 추가하라.
+3. voterKey가 클라이언트 생성값이라 값을 바꾸면 공감 중복이 가능하다.
+4. 속도 제한은 서버리스 인스턴스 단위 in-memory best-effort다.
+5. shareUrl 오버라이드는 세션별이 아닌 전역 1개다.
+6. 토큰 해시는 솔트 없는 SHA-256이지만 토큰이 128비트 무작위라 실질 위험은 낮다.
 
 ## 8. 에이전트 작업 규칙
 
-- 수정 전 README.md와 이 문서를 읽고, 실제 코드와 대조하라.
+- 수정 전 README.md와 이 문서를 읽고 실제 코드와 대조하라.
   문서와 코드가 다르면 코드를 믿고 문서를 고쳐라.
-- 발표자 토큰 평문, 실제 토론 데이터(app.db), 비밀키를 커밋하지 마라.
-- 닉네임·질문·공감·발표자 모드·QR 패널 동작을 깨지 마라.
-  기능을 바꿀 때는 청중 흐름(로그인 없이 QR 접속)과 발표자 흐름
-  (세션 생성 → QR 띄우기 → 질문 관리)을 모두 확인하라.
-- 배포 이식 작업 시 2번 표의 결합 지점 4곳을 순서대로 교체하고,
-  7번 주의점 중 toggleLike 검증, 게시 속도 제한, 공감 집계 쿼리,
-  세션별 shareUrl, 토큰 만료/재발급을 함께 반영하라.
+- 발표자 토큰 평문, DATABASE_URL 실제 값, 실제 토론 데이터를 커밋하지 마라.
+- 닉네임·질문·공감·발표자 모드·QR 패널 동작을 깨지 마라. 청중 흐름
+  (로그인 없이 QR 접속)과 발표자 흐름(세션 생성 → QR → 질문 관리)을 모두 확인하라.
+- 스키마를 바꾸면 `drizzle/`에 마이그레이션 SQL을 추가하고 README 릴리즈에 적어라.
 - 커밋 메시지는 한국어로, 무엇을 왜 바꿨는지 한 줄로 써라.
-- README의 릴리즈 내용에 변경 사항을 버전 단위로 추가하라.
+- 변경 후 `npm run typecheck`와 `npm run build`를 돌려 확인하라.
