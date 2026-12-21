@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" font-family="'Noto Sans KR',sans-serif">
+<rect width="960" height="420" rx="24" fill="#f3f0ff"/>
+<text x="480" y="48" text-anchor="middle" font-size="26" font-weight="900" fill="#221c4e">slide-sotong 작동 구조</text>
+<g font-size="17" fill="#221c4e">
+<rect x="40" y="110" width="220" height="120" rx="18" fill="#ffffff" stroke="#221c4e" stroke-width="3"/>
+<text x="150" y="150" text-anchor="middle" font-weight="700">📱 청중 폰</text>
+<text x="150" y="182" text-anchor="middle" font-size="14" fill="#6f6a94">QR 스캔 · 로그인 없음</text>
+<text x="150" y="206" text-anchor="middle" font-size="14" fill="#6f6a94">질문 · 의견 · 공감</text>
+<rect x="40" y="270" width="220" height="110" rx="18" fill="#ffffff" stroke="#221c4e" stroke-width="3"/>
+<text x="150" y="308" text-anchor="middle" font-weight="700">💻 발표자 노트북</text>
+<text x="150" y="340" text-anchor="middle" font-size="14" fill="#6f6a94">세션 열기 · QR 띄우기</text>
+<text x="150" y="362" text-anchor="middle" font-size="14" fill="#6f6a94">크게 띄우기 · 답변 · 마감</text>
+<rect x="370" y="110" width="260" height="270" rx="18" fill="#6d28d9" stroke="#221c4e" stroke-width="3"/>
+<text x="500" y="152" text-anchor="middle" font-weight="900" fill="#ffffff">▲ Vercel 모노리스</text>
+<text x="500" y="190" text-anchor="middle" font-size="15" fill="#e9e2ff">Next.js 화면 (React)</text>
+<text x="500" y="220" text-anchor="middle" font-size="15" fill="#e9e2ff">API 라우트 8개</text>
+<text x="500" y="250" text-anchor="middle" font-size="15" fill="#e9e2ff">3초 폴링 실시간 갱신</text>
+<text x="500" y="290" text-anchor="middle" font-size="14" fill="#ffc53d">서버리스 함수</text>
+<text x="500" y="314" text-anchor="middle" font-size="14" fill="#e9e2ff">필요할 때만 깨어남</text>
+<rect x="740" y="150" width="190" height="190" rx="18" fill="#ffffff" stroke="#221c4e" stroke-width="3"/>
+<text x="835" y="196" text-anchor="middle" font-weight="700">🐘 Neon</text>
+<text x="835" y="224" text-anchor="middle" font-weight="700">Postgres</text>
+<text x="835" y="258" text-anchor="middle" font-size="14" fill="#6f6a94">sessions · questions</text>
+<text x="835" y="282" text-anchor="middle" font-size="14" fill="#6f6a94">likes · settings</text>
+<text x="835" y="312" text-anchor="middle" font-size="13" fill="#2fbf9b">DATABASE_URL</text>
+</g>
+<g stroke="#221c4e" stroke-width="3" fill="none" marker-end="url(#arrow)">
+<path d="M260 170 H362"/><path d="M260 325 H362"/><path d="M630 245 H732"/>
+</g>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6 Z" fill="#221c4e"/></marker></defs>
+<text x="480" y="405" text-anchor="middle" font-size="14" fill="#6f6a94">Muse 없이 단독 작동 · 푸시마다 자동 배포</text>
+</svg>
