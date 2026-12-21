@@ -19,6 +19,12 @@
 > 이 버전은 Muse 스페이스 런타임 전용이던 원본을 **Next.js 모노리스**로 이식한 것입니다.
 > 화면·API·DB 접근이 한 프로젝트에 들어 있고, Vercel에 배포하면 Muse 없이 단독으로 작동합니다.
 
+<p align="center">
+  <img src="docs/images/invite-qr-panel.svg" width="420" alt="청중 초대 QR 패널과 지금 이야기 중 스포트라이트 화면">
+  <img src="docs/images/audience-wall.svg" width="420" alt="자동 닉네임, 질문·의견 입력, 모두의 이야기 목록 화면">
+</p>
+<p align="center"><em>왼쪽: 발표자 화면의 청중 초대 QR 패널과 크게 띄운 질문 · 오른쪽: 청중의 닉네임·질문 입력과 모두의 이야기</em></p>
+
 ## 기술 스택
 
 | 영역 | 기술 | 역할 |
@@ -65,6 +71,7 @@ slide-sotong/
 │       ├── question-status/route.ts # setQuestionStatus
 │       ├── spotlight/route.ts     # setSpotlight
 │       └── share-url/route.ts     # setShareUrl
+├── docs/images/               # README 이미지 (스크린샷, 구조·흐름 다이어그램)
 ├── components/
 │   └── App.tsx                # 전체 UI (원본 UI 로직 재사용)
 ├── lib/
@@ -80,6 +87,8 @@ slide-sotong/
 ## 작동 구조와 기능
 
 ### 구조
+
+![작동 구조 다이어그램](docs/images/architecture.svg)
 
 ```
 청중 폰 / 발표자 노트북
@@ -128,6 +137,8 @@ Neon Postgres (sessions / questions / likes / settings)
 | `POST /api/share-url` | setShareUrl | 발표자 토큰 | 초대 링크(공개 주소) 저장/삭제 |
 
 ## 사용 방법
+
+![발표 당일 사용 흐름](docs/images/usage-flow.svg)
 
 ### 발표자
 
